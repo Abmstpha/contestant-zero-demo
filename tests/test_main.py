@@ -83,6 +83,11 @@ def test_stats_empty():
 
 def test_stats_counts():
     """Stats reflects correct total_links and total_redirects after activity."""
+    # Record baseline before adding new URLs (other tests share the same in-memory DB)
+    baseline = client.get("/stats").json()
+    base_links = baseline["total_links"]
+    base_redirects = baseline["total_redirects"]
+
     # Shorten two URLs
     r1 = client.post("/shorten", json={"url": "https://stats-test.example.com/a"})
     r2 = client.post("/shorten", json={"url": "https://stats-test.example.com/b"})
@@ -91,15 +96,10 @@ def test_stats_counts():
     code1 = r1.json()["short_code"]
     code2 = r2.json()["short_code"]
 
-    # Record baseline from stats (other tests may have added links)
-    baseline = client.get("/stats").json()
-    base_links = baseline["total_links"]
-    base_redirects = baseline["total_redirects"]
-
-    # Follow both redirects
+    # Follow redirects: code1 twice, code2 once = 3 total
     client.get(f"/{code1}")
     client.get(f"/{code2}")
-    client.get(f"/{code1}")  # code1 followed twice
+    client.get(f"/{code1}")
 
     # Check stats incremented correctly
     stats = client.get("/stats").json()
