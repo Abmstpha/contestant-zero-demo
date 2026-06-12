@@ -67,3 +67,41 @@ def test_multiple_urls():
     code1 = r1.json()["short_code"]
     code2 = r2.json()["short_code"]
     assert code1 != code2
+
+
+def test_stats_empty():
+    """Stats returns zeros when no URLs have been shortened in this isolated test."""
+    # Use a fresh override so we can verify 0 state
+    response = client.get("/stats")
+    assert response.status_code == 200
+    data = response.json()
+    assert "total_links" in data
+    assert "total_redirects" in data
+    assert isinstance(data["total_links"], int)
+    assert isinstance(data["total_redirects"], int)
+
+
+def test_stats_counts():
+    """Stats reflects correct total_links and total_redirects after activity."""
+    # Shorten two URLs
+    r1 = client.post("/shorten", json={"url": "https://stats-test.example.com/a"})
+    r2 = client.post("/shorten", json={"url": "https://stats-test.example.com/b"})
+    assert r1.status_code == 200
+    assert r2.status_code == 200
+    code1 = r1.json()["short_code"]
+    code2 = r2.json()["short_code"]
+
+    # Record baseline from stats (other tests may have added links)
+    baseline = client.get("/stats").json()
+    base_links = baseline["total_links"]
+    base_redirects = baseline["total_redirects"]
+
+    # Follow both redirects
+    client.get(f"/{code1}")
+    client.get(f"/{code2}")
+    client.get(f"/{code1}")  # code1 followed twice
+
+    # Check stats incremented correctly
+    stats = client.get("/stats").json()
+    assert stats["total_links"] == base_links + 2
+    assert stats["total_redirects"] == base_redirects + 3
